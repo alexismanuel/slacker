@@ -34,10 +34,17 @@ slacker channels
 slacker channels --private --all
 
 # Fetch last 20 messages from a channel (by name or ID)
-slacker history ai-tools --limit 20
+slacker history general --limit 20
 
-# Fetch thread replies
-slacker thread C12345678 1234567890.123456
+# Fetch messages from a DM by username
+slacker history @jsmith --limit 10
+
+# Show channel or DM info
+slacker info general
+slacker info @jsmith
+
+# Fetch thread replies (channel name now supported)
+slacker thread general 1234567890.123456
 
 # Search messages
 slacker search "data quality"
@@ -77,10 +84,13 @@ main.go
 cmd/                    # Cobra CLI commands
   auth.go               #   slacker auth
   channels.go           #   slacker channels
-  history.go            #   slacker history
-  thread.go             #   slacker thread
-  search.go             #   slacker search
   dms.go                #   slacker dms
+  history.go            #   slacker history (channels + @username DMs)
+  info.go               #   slacker info
+  resolve.go            #   shared channel/DM name resolution logic
+  root.go               #   cobra root + --json flag
+  search.go             #   slacker search
+  thread.go             #   slacker thread
   users.go              #   slacker users
 internal/
   auth/                 # Credential extraction
@@ -101,7 +111,7 @@ Key decisions documented in [docs/adr/](docs/adr/):
 
 - **macOS only** — credential extraction reads from macOS-specific paths and the macOS Keychain
 - **Session-bound** — tokens rotate when you log out of Slack Desktop; re-run `slacker auth` to refresh
-- **Read-only** — no message posting, no Socket Mode, no real-time streaming. Query only.
+- **Read-only** — no message posting, no reactions, no file uploads. Query only. See [docs/features-vs-slack-go.md](docs/features-vs-slack-go.md) for the read-only roadmap.
 
 ## License
 

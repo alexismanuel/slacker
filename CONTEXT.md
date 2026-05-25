@@ -15,7 +15,11 @@ _Avoid_: client token, session token, auth token
 
 **Workspace**: A Slack workspace identified by a `T`-prefixed ID (e.g. `T12345678`). The CLI supports multi-workspace configurations but auto-detects the active workspace from the Desktop cache.
 
-**Channel resolution**: The process of converting a channel name (e.g. `general`) to a channel ID (e.g. `C12345678`) by paginating through `conversations.list`. Happens automatically when a name is passed instead of an ID.
+**Channel resolution**: The process of converting a human-readable identifier to a Slack channel ID. Three input forms are supported: a channel ID (e.g. `C12345678`) passed through directly, a channel name (e.g. `general`) resolved by paginating `conversations.list`, or a `@username` (e.g. `@jsmith`) resolved by looking up the user ID then opening a DM via `conversations.open`.
+
+**DM resolution**: The process of converting a `@username` into a DM channel ID. Looks up the user's display name in `users.list`, retrieves their user ID, then calls `conversations.open` with `return_im=true` to get or create the DM channel. Used by `history`, `info`, and `thread` when an `@`-prefixed argument is provided.
+
+**Read-only scope**: Slacker intentionally only implements read endpoints (list, history, search, info). Write operations (post, update, delete, upload, react) are out of scope. This is a design decision, not a technical limitation — the xoxc token has full write access, but slacker chooses not to use it.
 
 ## Relationships
 
@@ -23,6 +27,8 @@ _Avoid_: client token, session token, auth token
 - The **Desktop cache** contains exactly one **xoxc token** and one **d cookie** per active workspace session.
 - The **d cookie** is decrypted using the **Keychain password** via Chromium v10 AES-128-CBC encryption.
 - A **Workspace** is identified by its `T`-prefixed ID, extracted from the LevelDB data alongside the xoxc token.
+- **DM resolution** uses **channel resolution** internally — it opens a DM channel first, then passes the resulting `D`-prefixed ID to the same history/info/thread commands.
+- The `@` prefix convention distinguishes **DM resolution** from **channel resolution** in CLI arguments.
 
 ## Example dialogue
 
