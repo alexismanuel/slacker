@@ -16,12 +16,12 @@ var (
 )
 
 var historyCmd = &cobra.Command{
-	Use:   "history <channel-id-or-name>",
-	Short: "Fetch messages from a channel",
-	Long: `Fetch recent messages from a Slack channel.
+	Use:   "history <channel-id-or-name | @username>",
+	Short: "Fetch messages from a channel or DM",
+	Long: `Fetch recent messages from a Slack channel or DM conversation.
 
-Accepts a channel ID (starting with C/G/D) or a channel name.
-Use --limit to control how many messages to fetch (default 10).`,
+Accepts a channel ID (C/G/D...), a channel name, or a @username
+to read DM history. Use --limit to control how many messages to fetch (default 10).`,
 	Args: cobra.ExactArgs(1),
 	RunE: runHistory,
 }
@@ -31,32 +31,13 @@ func init() {
 	rootCmd.AddCommand(historyCmd)
 }
 
-func resolveChannelID(client *slackclient.Client, input string) (string, error) {
-	// If it looks like a channel ID, return as-is.
-	if len(input) > 0 && (input[0] == 'C' || input[0] == 'G' || input[0] == 'D') {
-		return input, nil
-	}
-
-	// Otherwise, search by name.
-	channels, _, err := client.ListChannels("public_channel,private_channel")
-	if err != nil {
-		return "", err
-	}
-	for _, ch := range channels {
-		if ch.Name == input {
-			return ch.ID, nil
-		}
-	}
-	return "", fmt.Errorf("channel %q not found", input)
-}
-
 func runHistory(cmd *cobra.Command, args []string) error {
 	client, err := newClient()
 	if err != nil {
 		return err
 	}
 
-	channelID, err := resolveChannelID(client, args[0])
+	channelID, err := resolveChannelOrDMID(client, args[0])
 	if err != nil {
 		return err
 	}
@@ -95,15 +76,24 @@ func runHistory(cmd *cobra.Command, args []string) error {
 		return nil
 	}
 
+	// Resolve user IDs to names for table output.
+	names, err := client.ListUsers()
+	if err != nil {
+		names = make(map[string]string)
+	}
+
 	w := tabwriter.NewWriter(os.Stdout, 0, 2, 2, ' ', 0)
 	fmt.Fprintln(w, "TIMESTAMP\tUSER\tTEXT")
 	for _, msg := range allMsgs {
 		text := msg.Text
-		// Truncate long messages for table display.
 		if len(text) > 80 {
 			text = text[:77] + "..."
 		}
-		fmt.Fprintf(w, "%s\t%s\t%s\n", msg.TS, msg.User, text)
+		user := msg.User
+		if n, ok := names[user]; ok {
+			user = n
+		}
+		fmt.Fprintf(w, "%s\t%s\t%s\n", msg.TS, user, text)
 	}
 	w.Flush()
 	fmt.Fprintf(os.Stderr, "\n%d message(s)\n", len(allMsgs))

@@ -1,5 +1,9 @@
-// Package slackclient provides a HTTP client for the Slack API that supports
+// Package slackclient provides a read-only HTTP client for the Slack API that supports
 // xoxc- token + d= cookie authentication (Slack Desktop session tokens).
+//
+// This package intentionally only implements read endpoints (list, history, search).
+// Write operations (post, update, delete, upload, react) are out of scope — slacker
+// is a read-only tool by design.
 package slackclient
 
 import (
@@ -356,6 +360,80 @@ func (ji *JSONInt) UnmarshalJSON(b []byte) error {
 	}
 	*ji = JSONInt(i)
 	return nil
+}
+
+// ChannelInfo fetches detailed info about a single channel.
+func (c *Client) ChannelInfo(channelID string) (*ChannelInfoResponse, error) {
+	params := url.Values{
+		"channel": {channelID},
+	}
+
+	body, err := c.get("conversations.info", params)
+	if err != nil {
+		return nil, err
+	}
+
+	var result struct {
+		OK       bool   `json:"ok"`
+		Error    string `json:"error"`
+		Channel  ChannelInfoResponse `json:"channel"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, err
+	}
+	if !result.OK {
+		return nil, fmt.Errorf("conversations.info: %s", result.Error)
+	}
+	return &result.Channel, nil
+}
+
+// ChannelInfoResponse holds the full channel info from conversations.info.
+type ChannelInfoResponse struct {
+	ID            string   `json:"id"`
+	Name          string   `json:"name"`
+	IsPrivate     bool     `json:"is_private"`
+	IsArchived    bool     `json:"is_archived"`
+	IsGeneral     bool     `json:"is_general"`
+	IsMember      bool     `json:"is_member"`
+	IsShared      bool     `json:"is_shared"`
+	IsIM          bool     `json:"is_im"`
+	IsMPIM        bool     `json:"is_mpim"`
+	IsGroup       bool     `json:"is_group"`
+	IsChannel     bool     `json:"is_channel"`
+	IsOpen        bool     `json:"is_open"`
+	NumMembers    int      `json:"num_members"`
+	Created       JSONInt  `json:"created"`
+	Creator       string   `json:"creator"`
+	NameNormalized string  `json:"name_normalized"`
+	Topic         TextItem `json:"topic"`
+	Purpose       TextItem `json:"purpose"`
+}
+
+// OpenConversation opens (or retrieves) a conversation with a user.
+// Returns the channel ID for the DM.
+func (c *Client) OpenConversation(users string) (*DMChannel, error) {
+	params := url.Values{
+		"users":  {users},
+		"return_im": {"true"},
+	}
+
+	body, err := c.get("conversations.open", params)
+	if err != nil {
+		return nil, err
+	}
+
+	var result struct {
+		OK       bool   `json:"ok"`
+		Error    string `json:"error"`
+		Channel  DMChannel `json:"channel"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		return nil, err
+	}
+	if !result.OK {
+		return nil, fmt.Errorf("conversations.open: %s", result.Error)
+	}
+	return &result.Channel, nil
 }
 
 // ListDMs lists IM and MPIM conversations.

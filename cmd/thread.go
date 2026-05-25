@@ -15,11 +15,11 @@ var (
 )
 
 var threadCmd = &cobra.Command{
-	Use:   "thread <channel-id> <thread-ts>",
+	Use:   "thread <channel-id-or-name | @username> <thread-ts>",
 	Short: "Fetch replies in a thread",
 	Long: `Fetch all replies in a Slack thread.
 
-Provide the channel ID and the parent message timestamp (e.g. 1779111699.093499).`,
+Provide the channel (ID, name, or @username) and the parent message timestamp (e.g. 1779111699.093499).`,
 	Args: cobra.ExactArgs(2),
 	RunE: runThread,
 }
@@ -35,7 +35,10 @@ func runThread(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	channelID := args[0]
+	channelID, err := resolveChannelOrDMID(client, args[0])
+	if err != nil {
+		return err
+	}
 	threadTS := args[1]
 
 	var allMsgs []slackclient.Message
